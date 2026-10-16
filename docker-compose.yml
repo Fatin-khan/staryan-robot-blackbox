@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-staryan}
+      POSTGRES_USER: ${POSTGRES_USER:-staryan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_change_me}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://staryan:local_dev_change_me@db:5432/staryan}
+    ports:
+     - "127.0.0.1:18010:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on: [api]
+  simulator:
+    build:
+      context: apps/simulator
+      dockerfile: Dockerfile
+    profiles: ["simulator"]
+    depends_on: [api]
+volumes:
+  postgres_data:

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[project]
+name = "staryan-edge-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.8,<3.0", "psutil>=6.0,<8.0", "cryptography>=43,<46"]
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9.0", "ruff>=0.6,<1.0", "mypy>=1.11,<2.0"]
+[project.scripts]
+staryan-edge = "staryan_edge_agent.cli:main"
+[tool.hatch.build.targets.wheel]
+packages = ["src/staryan_edge_agent"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

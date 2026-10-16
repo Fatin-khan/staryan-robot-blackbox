@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staryan.local/schemas/security-event.schema.json",
+  "title": "Staryan SecurityEvent",
+  "description": "Contract for validated security-event ingestion and persisted event documents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "observed_at", "source_type", "source_name", "evidence_status", "schema_version", "attributes"],
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "organization_id": {"type": ["string", "null"], "format": "uuid"},
+    "site_id": {"type": ["string", "null"], "format": "uuid"},
+    "robot_id": {"type": ["string", "null"], "format": "uuid"},
+    "edge_node_id": {"type": ["string", "null"], "format": "uuid"},
+    "source_type": {"type": "string", "minLength": 1},
+    "source_name": {"type": "string", "minLength": 1},
+    "source_environment": {"type": "string", "enum": ["REAL", "SIMULATOR", "UNKNOWN"]},
+    "event_type": {"type": "string", "minLength": 1},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "received_at": {"type": ["string", "null"], "format": "date-time"},
+    "sequence": {"type": ["integer", "null"], "minimum": 0},
+    "severity": {"type": "string", "enum": ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"]},
+    "evidence_status": {"type": "string", "enum": ["REAL", "SIMULATED", "UNAVAILABLE", "UNVERIFIED"]},
+    "attributes": {"type": "object"},
+    "schema_version": {"type": "string", "minLength": 1},
+    "previous_hash": {"type": ["string", "null"]},
+    "event_hash": {"type": ["string", "null"]}
+  }
+}
