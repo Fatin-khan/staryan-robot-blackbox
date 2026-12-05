@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from staryan_api.main import Base, app, get_db
+from staryan_api.main import Base, app, get_db, require_api_auth
 
 
 @pytest.fixture
@@ -32,11 +32,17 @@ def client():
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[require_api_auth] = lambda: {
+        "user_id": "test-user",
+        "email": "test@example.com",
+        "role": "admin",
+    }
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(require_api_auth, None)
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
 
@@ -144,3 +150,101 @@ def test_missing_security_event_returns_404(client):
     response = client.get("/v1/security-events/434d3125-3796-4b91-9235-3ee6a61bae67")
 
     assert response.status_code == 404
+
+@pytest.mark.parametrize(
+    ("event_type", "severity", "rule_id", "expected_severity"),
+    [
+        (
+            "safety.violation",
+            "CRITICAL",
+            "safety-violation-v1",
+            "CRITICAL",
+        ),
+        (
+            "network.unknown_destination",
+            "HIGH",
+            "unknown-network-destination-v1",
+            "HIGH",
+        ),
+        (
+            "process.critical_stopped",
+            "CRITICAL",
+            "critical-process-stopped-v1",
+            "CRITICAL",
+        ),
+        (
+            "motion.command_frequency_anomaly",
+            "HIGH",
+            "abnormal-command-frequency-v1",
+            "HIGH",
+        ),
+    ],
+)
+def test_contract_event_detection_creates_retrievable_alert(
+    client, valid_event, event_type, severity, rule_id, expected_severity
+):
+    event = deepcopy(valid_event)
+    event["event_type"] = event_type
+    event["severity"] = severity
+
+    created = client.post("/v1/security-events", json=event)
+    assert created.status_code == 201, created.text
+
+    response = client.get("/v1/alerts")
+    assert response.status_code == 200, response.text
+    alerts = response.json()
+
+    matching = [
+        alert
+        for alert in alerts
+        if alert["event_id"] == event["event_id"]
+    ]
+    assert len(matching) == 1
+
+    alert = matching[0]
+    assert alert["rule_id"] == rule_id
+    assert alert["severity"] == expected_severity
+    assert alert["source_kind"] == "security_event"
+    assert alert["robot_id"] == event["robot_id"]
+
+    retrieved = client.get(f"/v1/alerts/{alert['alert_id']}")
+    assert retrieved.status_code == 200, retrieved.text
+    assert retrieved.json()["alert_id"] == alert["alert_id"]
+    assert retrieved.json()["source_kind"] == "security_event"
+
+
+def test_contract_event_detection_supports_null_robot_id(client, valid_event):
+    event = deepcopy(valid_event)
+    event["robot_id"] = None
+    event["event_type"] = "network.unknown_destination"
+    event["severity"] = "HIGH"
+
+    created = client.post("/v1/security-events", json=event)
+    assert created.status_code == 201, created.text
+
+    response = client.get("/v1/alerts")
+    assert response.status_code == 200, response.text
+    matching = [
+        alert
+        for alert in response.json()
+        if alert["event_id"] == event["event_id"]
+    ]
+
+    assert len(matching) == 1
+    assert matching[0]["robot_id"] is None
+    assert matching[0]["source_kind"] == "security_event"
+
+
+def test_unrecognized_contract_event_does_not_create_alert(client, valid_event):
+    event = deepcopy(valid_event)
+    event["event_type"] = "motion.observed"
+
+    created = client.post("/v1/security-events", json=event)
+    assert created.status_code == 201, created.text
+
+    response = client.get("/v1/alerts")
+    assert response.status_code == 200, response.text
+    assert not any(
+        alert["event_id"] == event["event_id"]
+        for alert in response.json()
+    )

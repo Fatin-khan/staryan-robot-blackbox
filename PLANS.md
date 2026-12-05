@@ -76,7 +76,7 @@ A narrow API vertical slice has been implemented ahead of the original dependenc
 
 The shared `packages/contracts/security-event.schema.json` now has automated Draft 2020-12 validation tests, including valid and invalid event cases, required fields, extra fields, UUID/date-time formats, enums, nullable metadata, and sequence bounds. The API runtime dependency for `jsonschema` is declared. Latest observed verification: `28 passed` for the full API test suite and Ruff passed for API `src` and `tests`; one non-blocking Starlette/httpx deprecation warning remains.
 
-These tests validate the shared schema itself; they do not establish that the API's existing Pydantic models, ingestion behavior, or persisted representation fully match that contract. M1 identity, M2 signed/offline ingestion, and the full M3 detection scope remain incomplete. The simulator and frontend/API integration also remain incomplete. Continue with the smallest core-MVP dependency that reduces these gaps, and update `STATUS.md` with observed evidence after each verified change.
+Historical implementation-stage note (superseded by the current acceptance matrix in STATUS.md): these tests validate the shared schema itself; they do not establish that the API's existing Pydantic models, ingestion behavior, or persisted representation fully match that contract. M1 identity, M2 signed/offline ingestion, and the full M3 detection scope remain incomplete. The simulator and frontend/API integration also remain incomplete. Continue with the smallest core-MVP dependency that reduces these gaps, and update `STATUS.md` with observed evidence after each verified change.
 ## Current execution note (2026-10-16)
 
 The contract-aware security-event ingestion slice is implemented:
@@ -207,3 +207,89 @@ Include planned/completed tasks; demo evidence; commands and actual test results
 ## Release gate
 
 Promote `test` to `production` only when acceptance criteria are met, checks pass, security changes are reviewed, known limitations are documented, the test report is updated, required client approval is recorded, and release/rollback references exist.
+
+## Clean-checkout foundation verification (2026-10-16)
+
+A separate clean checkout at commit `860e87ecf4042424e5cca913f3117ad3243dcc72` was used to validate reproducibility without resetting or modifying the original development database.
+
+- API: 39 tests passed with five non-blocking warnings; Ruff passed.
+- Edge agent: test suite and Ruff passed.
+- Web: `npm ci`, lint, TypeScript validation, and production build passed.
+- Docker Compose configuration validated; the isolated API and web returned HTTP 200, and PostgreSQL became healthy.
+- Applied Alembic migrations through `2026101601 (head)` to the isolated database. Confirmed the security-event table exists.
+- Security-event HTTP smoke test: POST returned HTTP 201, GET retrieved the stored event, and a duplicate ID returned HTTP 409 without overwriting the original.
+- Updated README setup instructions to start Compose in detached mode and explicitly run `docker compose exec api alembic upgrade head`.
+- Git hygiene: 44 tracked files and an existing initial commit; no tracked local `.env` or virtual-environment paths were found in the checks performed.
+
+Historical scope note (2026-10-16): At the time of this clean-checkout verification, the checks covered the foundation and a narrow API persistence path, not the full end-to-end product. Frontend/API integration, simulator scenarios, identity and authorization, signed/offline ingestion, broader detection, and evidence verification were still future work at that point. The original development stack and its PostgreSQL data volume were kept separate from the clean-checkout validation. See the 2026-10-19 latest execution note below for subsequently verified product progress and remaining gaps.
+
+## Latest execution note (2026-10-19)
+
+The local product has progressed beyond the initial M0/API slice. Current observed results:
+
+- API regression suite: 59 passed, 6 non-blocking warnings.
+- Edge Agent regression suite: 14 passed.
+- Web production build: passed with lint and TypeScript checks; dashboard, login/authentication, robot enrollment-token, security-event, evidence-export, evidence-verification, and telemetry routes were included.
+- Live enrolled Edge Agent heartbeat was accepted; a real `system.health` event was collected and uploaded, leaving zero queued events.
+- The dashboard safety-alert link traced to the original simulated telemetry payload; the event remained marked `SIMULATED`.
+- Exported evidence for the real system-health event passed package-integrity verification, while authenticity remained `NOT_VERIFIED`.
+- Live enrolled-agent outage/recovery test passed: an event remained queued while the API was unreachable, then one queued event uploaded after the API was restored; the final queue depth was zero. The recovered sequence-4 system.health event was visible in TRACE, and its exported evidence package passed integrity verification with authenticity NOT_VERIFIED. Automated negative package tests passed; live UI verification of a deliberately modified ZIP was subsequently completed on 2026-10-22.
+- Latest observed migration head: `2026101901 (head)`.
+
+Do not equate successful package-integrity verification with authenticity or physical origin. The enrolled-agent outage/recovery upload cycle is verified, but automatic retry, ordered multi-event replay, and duplicate-free delivery under all failure conditions are not established. Automated negative package tests passed, and live UI verification of a deliberately modified ZIP was later confirmed on 2026-10-22. Complete end-to-end acceptance, hardware validation, and stability testing remain incomplete. The project database and its persistent volume must be preserved. Do not stage, commit, or push changes without explicit approval.
+
+## Current MVP Execution (2026-10-22)
+
+Use the acceptance matrix in `STATUS.md` as the current assessment. The earlier sprint descriptions remain the intended scope, not proof that their acceptance criteria are still outstanding or already complete.
+
+### Priority order
+
+1. Complete the repeatable end-to-end demonstration across login, robot/token setup, enrollment, health collection, event/alert/incident views, and evidence verification; record any remaining UI or authorization gaps.
+2. Complete signed-ingestion, replay protection, sequence validation, authorization, and idempotency acceptance under failure conditions.
+3. Confirm all four implemented detection rules end to end, including rule evaluation, persisted alert creation, and source-event traceability; expand coverage only where required.
+4. Complete multi-event offline recovery tests, including ordering and duplicate handling.
+5. Record the live UI rejection of a deliberately modified evidence package as verified; retain the distinction between integrity verification and authenticity.
+6. Run a repeatable end-to-end demonstration: login, robot/token setup, enrollment, health collection, offline recovery, detection, incident investigation, and evidence verification.
+7. Finish documentation reconciliation and capture actual outputs from the remaining acceptance checks.
+
+The latest recorded regression baseline is 75 API tests passed with 6 warnings and 22 Edge Agent tests passed. Ruff checks passed for API and Edge Agent source/tests; web lint and production build passed. The standalone evidence verifier CLI rejected a structurally tampered package in a smoke test. Live service checks returned API health HTTP 200 and web login HTTP 200; the observed migration head was `2026102102 (head)`. These results do not establish full end-to-end acceptance, and this documentation update does not rerun those checks.
+
+Do not create redundant planning or handoff files. Preserve migration history, PostgreSQL data, backups, `.env`, and all existing uncommitted changes. Do not stage, commit, push, reset, or clean Git state without explicit approval. Physical robot validation and 72-hour stability remain unverified.
+
+## Current execution note (2026-10-23)
+
+The latest frontend UI update was built into the web Docker image and deployed by restarting the web service. The build completed successfully, the container started, and the dashboard returned HTTP 200.
+
+The update covered dashboard branding and introductory copy, removal of the specified footer sentence from the targeted pages, desktop navigation-label alignment, and sign-out button styling. The existing logout behavior was retained. These checks establish a successful production build and dashboard response; they do not independently prove full visual acceptance across all routes or end-to-end logout behavior.
+
+Continue with the current priorities and acceptance gaps recorded in `STATUS.md`. Do not treat this UI update as completion of the full golden demonstration, signed-ingestion/replay acceptance, broader authorization testing, physical-hardware validation, or stability testing.
+
+## Outstanding RBAC-Adjacent Capabilities
+
+- [ ] Implement organization and site management as proper resources, with Admin-only mutations and audit logging.
+- [ ] Implement detection-rule management with Admin-only mutations, audit logging, and regression tests.
+- [ ] Preserve deterministic, observational-only detection behavior; do not add automatic robot control.
+## Current Execution Note (2026-10-24)
+
+### User management and RBAC verification
+
+The Admin-only user-management interface is implemented at `/users`, with frontend API routes for listing users, changing roles, and deactivating accounts. The interface supports creating Analyst and Viewer accounts through the registration and role-update workflow. Navigation and page access are role-aware; backend authorization remains the security boundary.
+
+The user confirmed that they created and verified the Analyst and Viewer accounts in the running application and that the role behavior was correct. Record this as user-confirmed live verification, distinct from automated test results.
+
+Recorded supporting checks:
+- API authentication and incident test subset: 37 passed, 1 non-blocking warning in the previously recorded run.
+- Frontend ESLint and production build: passed in the latest recorded run; the build included `/users` and its supporting API routes.
+- Web-only Docker image rebuild and redeployment: succeeded.
+- `http://localhost:3100/login` returned HTTP 200 after redeployment.
+
+Do not claim that these checks alone establish complete V0.1 acceptance. The current record does not establish a complete repeatable golden demonstration or full acceptance of signed ingestion, replay protection, sequence enforcement, multi-event recovery, tenant isolation, physical hardware, or stability requirements.
+
+### Remaining implementation-plan items
+
+- [ ] Implement organization/site administration with authorization, audit logging, and regression tests.
+- [ ] Implement detection-rule management with Admin-only mutations, audit logging, and regression tests.
+- [ ] Complete the outstanding signed-ingestion, replay/sequence, multi-event recovery, and end-to-end acceptance work listed in `STATUS.md`.
+- [ ] Complete final submission review using actual test and runtime evidence.
+
+Preserve the observational-only product boundary: detection must not automatically control, block, stop, isolate, or disable robots. Evidence integrity must not be represented as proof of authenticity or physical origin.

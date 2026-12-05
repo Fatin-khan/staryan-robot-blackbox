@@ -4,9 +4,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-staryan}
       POSTGRES_USER: ${POSTGRES_USER:-staryan}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env file}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,7 +19,10 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://staryan:local_dev_change_me@db:5432/staryan}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in your local .env file}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in the PowerShell environment}
+      AUTH_BOOTSTRAP_KEY: ${AUTH_BOOTSTRAP_KEY:-}
+      SIMULATOR_INGEST_TOKEN: ${SIMULATOR_INGEST_TOKEN:-}
     ports:
      - "127.0.0.1:18010:8000"
     depends_on:
@@ -30,6 +33,7 @@ services:
       context: apps/web
       dockerfile: Dockerfile
     environment:
+      API_INTERNAL_URL: http://api:8000
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
     ports:
       - "127.0.0.1:3100:3000"
@@ -39,6 +43,8 @@ services:
       context: apps/simulator
       dockerfile: Dockerfile
     profiles: ["simulator"]
+    environment:
+      SIMULATOR_INGEST_TOKEN: ${SIMULATOR_INGEST_TOKEN:-}
     depends_on: [api]
 volumes:
   postgres_data:

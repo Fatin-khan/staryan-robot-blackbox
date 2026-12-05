@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+*.bak
+*.bak-*
+*.before-*
+*.old
+npm-debug.log*
+.env*

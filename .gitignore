@@ -54,3 +54,6 @@ apps/api/.migration-backup-*/
 # Local recovery copies and generated TypeScript metadata
 *.before-*
 *.tsbuildinfo
+
+# Local backup files must not be published
+*.backup*

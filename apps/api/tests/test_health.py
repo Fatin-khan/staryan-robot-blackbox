@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from staryan_api.main import Base, app, get_db
+from staryan_api.main import Base, app, get_db, require_api_auth
 
 test_engine = create_engine(
     "sqlite://",
@@ -27,6 +27,11 @@ def isolated_database():
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[require_api_auth] = lambda: {
+        "user_id": "test-user",
+        "email": "test@example.com",
+        "role": "admin",
+    }
     yield
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)

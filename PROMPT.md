@@ -1,6 +1,6 @@
 # Staryan Robot Blackbox Platform — Product Baseline
 
-**Version:** V0.1 · **Status:** Initial baseline · **Owner:** Fatin Khan
+**Version:** V0.1 · **Status:** Initial baseline · **Owner:** Project maintainers
 
 ## Product definition
 Implementation status: This document defines the intended V0.1 product baseline. It is not a claim that every capability described here exists today. The current implementation status, verified behavior, and outstanding work are tracked in STATUS.md; architecture documentation distinguishes implemented components from planned capabilities.
